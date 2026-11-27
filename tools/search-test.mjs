@@ -8,13 +8,13 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const imp = (p) => import(pathToFileURL(path.join(root, p)).href);
-const { LawIndex } = await imp('ui/search.js');
-const { SITUATIONS, resolveSituation } = await imp('ui/situations.js');
+const { LawIndex } = await imp('src/lib/logic/search.js');
+const { SITUATIONS, resolveSituation } = await imp('src/lib/logic/situations.js');
 const verbose = process.argv.includes('-v');
 
 const read = (p) => JSON.parse(fs.readFileSync(path.join(root, p), 'utf8'));
 const t0 = performance.now();
-const idx = new LawIndex().build([{ kind: 'law', data: read('ui/data/orlando.json') }, { kind: 'rule', data: read('ui/data/rules.json') }]);
+const idx = new LawIndex().build([{ kind: 'law', data: read('public/data/orlando.json') }, { kind: 'rule', data: read('public/data/rules.json') }]);
 const buildMs = performance.now() - t0;
 
 // ожидание: {doc, num} или {doc, title: /…/} (doc можно опустить)
@@ -156,8 +156,8 @@ console.log(`\nСитуации «что делать»: ${refOk}/${refAll} сс
 if (unresolved) console.log(`Ситуации «какая статья» без ответа в базе: ${unresolved}`);
 
 // разбор ситуации: готовые разборы, главная статья и «можно ли тебе» по профилю
-const AN = await imp('ui/analysis.js');
-const { factionOf } = await imp('ui/memos.js');
+const AN = await imp('src/lib/logic/analysis.js');
+const { factionOf } = await imp('src/lib/logic/memos.js');
 idx.server = 'orlando';
 let anMiss = 0;
 for (const c of AN.CASES) for (const pt of c.points) if (!AN.resolveRef(idx, pt.ref, pt.check)) { anMiss++; console.log(`  ! разбор «${c.id}»: норма не найдена — ${pt.ref.join(' ')}`); }

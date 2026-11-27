@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const rd = (p) => fs.readFileSync(path.join(root, p), 'utf8');
-const src = ['ui/memos.js', 'ui/proc.js', 'ui/situations.js'].map(rd).join('\n');
+const src = ['src/lib/logic/memos.js', 'src/lib/proc/spec.js', 'src/lib/logic/situations.js'].map(rd).join('\n');
 const pairs = new Set();
 for (const m of src.matchAll(/doc: '([a-z_]+)', num: '([\d.]+)'/g)) pairs.add(`${m[1]}:${m[2]}`);
 for (const m of src.matchAll(/\['([a-z_]+)', '([\d.]+)'/g)) pairs.add(`${m[1]}:${m[2]}`);
@@ -16,8 +16,8 @@ for (const m of src.matchAll(/find\(idx, '([a-z_]+)', '([\d.]+)'\)/g)) pairs.add
 for (const m of src.matchAll(/num: '([\d.]+)'/g)) pairs.add(`pk:${m[1]}`); // PRACTICE.law в proc.js — всегда ПК
 
 const titles = {};
-const rules = JSON.parse(rd('ui/data/rules.json'));
-for (const doc of Object.values(JSON.parse(rd('ui/data/orlando.json'))))
+const rules = JSON.parse(rd('public/data/rules.json'));
+for (const doc of Object.values(JSON.parse(rd('public/data/orlando.json'))))
   for (const p of doc.parts || []) for (const c of p.chapters || []) for (const a of c.articles || []) titles[`${doc.id}:${a.num}`] ??= a.title;
 const ruleDocs = new Set(Object.keys(rules)); // правила общие для всех серверов — якорь не нужен
 
@@ -37,5 +37,5 @@ for (const k of [...pairs].sort()) {
 const body = `// Сгенерировано tools/anchors.mjs из базы Orlando — не править руками.
 export const ANCHORS = ${JSON.stringify(out, null, 0).replace(/\],/g, '],\n  ').replace(/^\{/, '{\n  ').replace(/\}$/, '\n}')};
 `;
-fs.writeFileSync(path.join(root, 'ui/anchors.js'), body);
-console.log(`ui/anchors.js: ${Object.keys(out).length} статей`);
+fs.writeFileSync(path.join(root, 'src/lib/logic/anchors.js'), body);
+console.log(`src/lib/logic/anchors.js: ${Object.keys(out).length} статей`);

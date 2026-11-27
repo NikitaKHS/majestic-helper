@@ -388,8 +388,10 @@ fn overlay_ghost(app: AppHandle) {
     toggle_ghost(&app);
 }
 
+// async: команда может создать окно чек-листа, а создание окна из синхронной команды
+// на Windows взаимно блокирует главный поток (окно остаётся about:blank, invoke не возвращается).
 #[tauri::command]
-fn proc_cmd(app: AppHandle, kind: String) {
+async fn proc_cmd(app: AppHandle, kind: String) {
     if matches!(kind.as_str(), "detain" | "arrest" | "show-detain" | "show-arrest") {
         proc_send(&app, &kind);
     }

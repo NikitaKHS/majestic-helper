@@ -7,3 +7,6 @@ src-tauri/gen/
 *.preview.png
 logo-src.webp
 icon.svg
+dist/
+test-results/
+playwright-report/
