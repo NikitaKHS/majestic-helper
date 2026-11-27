@@ -3,7 +3,7 @@ import { MEMOS, buildMemo, matchMemos, FACTIONS, factionOf, memosFor } from './m
 import { checkRules, rulePenalty, RULE_CATS, ruleCat } from './rulecheck.js';
 import { createProc, procSpec, loadJournal } from './proc.js';
 import { createTools } from './tools.js';
-import { matchCases, jurisdiction, grounds, govNote, notesOf, penaltyRange, mainOf } from './analysis.js';
+import { matchCases, jurisdiction, grounds, govNote, notesOf, penaltyRange, mainOf, sanctionOf } from './analysis.js';
 import { snapshot, diffSnapshots, markOf, oldTextOf, itemText, wordDiff, CHANGES_DAYS } from './changes.js';
 
 // ================= окружение (Tauri или обычный браузер для превью) =================
@@ -487,6 +487,12 @@ function sumCap() {
   return p ? { years: +/не более\s*(\d+)\s*лет/i.exec(p.t)[1], part: p.n } : null;
 }
 
+/** Экран загрузки базы: логотип с кольцом и «скелет» списка (то же самое стоит в index.html до запуска скрипта). */
+function bootHtml() {
+  const srv = SERVERS[S.server] ? `<small>Server ${esc(String(SERVERS[S.server]).toUpperCase())}</small>` : '';
+  return `<div class="boot" role="status" aria-live="polite"><div class="boot-logo"><i></i><img src="logo.png" alt=""></div><b>Загружаю базу законов</b>${srv}<div class="boot-sk" aria-hidden="true"><span></span><span></span><span></span><span></span></div></div>`;
+}
+
 // ================= рендер =================
 function renderChips() {
   if (!st.idx || (st.tab !== 'laws' && st.tab !== 'rules')) { chipsEl.style.display = 'none'; return; }
@@ -630,7 +636,7 @@ function renderList() {
   let html = '';
   const t0 = performance.now();
   $('#sMeta').innerHTML = '';
-  if (!st.idx) { listEl.innerHTML = `<div class="empty"><b>Загрузка базы…</b></div>`; return; }
+  if (!st.idx) { listEl.innerHTML = bootHtml(); return; }
 
   if (st.tab === 'fav') {
     const items = [...st.favs].map((k) => st.byKey.get(k)).filter(Boolean);
@@ -724,8 +730,19 @@ function analysisHtml(r) {
   const refBtn = (x) => `<button class="cs-ref" data-act="an-open" data-key="${esc(x.it.key)}" data-part="${esc(x.part)}" title="Открыть">${esc(x.label)}</button>`;
   let h = `<div class="an"><div class="an-h">Разбор ситуации${fac ? ' · ' + esc(fac.short) : ''}</div>`;
   for (const c of cases) {
+    // наказание за пункт: правило — санкция сотруднику, статья — срок/штраф (один раз на норму)
+    const seen = new Set();
+    const pen = (pt) => {
+      if (seen.has(pt.r.label)) return '';
+      seen.add(pt.r.label);
+      const sn = sanctionOf(pt.r);
+      return sn ? ` <span class="an-pen ${sn.kind}">${sn.kind === 'rule' ? 'за нарушение — ' : 'по статье — '}${esc(sn.text)}</span>` : '';
+    };
+    const pts = c.points.map((pt) => `<li${pt.tone === 'bad' ? ' class="bad"' : ''}>${esc(pt.text)} ${refBtn(pt.r)}${pen(pt)}</li>`).join('');
+    const todo = c.todo && c.todo.length ? `<div class="an-todo"><span class="an-l">Что делать</span><ol>${c.todo.map((t) => `<li>${esc(t)}</li>`).join('')}</ol></div>` : '';
+    h += `<div class="an-case"><b class="an-verdict">${esc(c.verdict)}</b><ul>${pts}</ul>${todo}</div>`;
     copyLines.push(`${c.title}: ${c.verdict} (${[...new Set(c.points.map((pt) => pt.r.label))].join(', ')})`);
-    h += `<div class="an-case"><b class="an-verdict">${esc(c.verdict)}</b><ul>${c.points.map((pt) => `<li${pt.tone === 'bad' ? ' class="bad"' : ''}>${esc(pt.text)} ${refBtn(pt.r)}</li>`).join('')}</ul></div>`;
+    if (c.todo) copyLines.push(...c.todo.map((t, k) => `${k + 1}. ${t}`));
   }
   if (main) {
     const rows = [];
