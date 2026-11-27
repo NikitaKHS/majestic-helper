@@ -1,0 +1,9 @@
+node_modules/
+src-tauri/target/
+src-tauri/gen/
+*.key
+*.key.pub
+.claude/
+*.preview.png
+logo-src.webp
+icon.svg

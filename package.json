@@ -1,0 +1,19 @@
+{
+  "name": "majestic-helper",
+  "version": "1.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Majestic Helper — оверлей-помощник для госструктур Majestic RP",
+  "scripts": {
+    "dev": "tauri dev",
+    "build": "node tools/build.mjs",
+    "icons": "tauri icon logo.png",
+    "preview": "node tools/serve.mjs",
+    "release": "node tools/release.mjs"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.12.6"
+  },
+  "license": "MIT",
+  "author": "NikitaKHS"
+}

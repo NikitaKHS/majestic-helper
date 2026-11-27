@@ -1,0 +1,31 @@
+[package]
+name = "majestic-helper"
+version = "1.2.0"
+description = "Majestic Helper — неофициальная оверлей-памятка для госструктур Majestic RP (Server ORLANDO)"
+license = "MIT"
+authors = ["NikitaKHS"]
+edition = "2021"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-window-state = "2"
+tauri-plugin-single-instance = "2"
+tauri-plugin-updater = "2"
+serde_json = "1"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
+# те же версии, что у wry/tauri — нужны только для подсказки WebView2 о памяти
+webview2-com = "0.39"
+windows-core = "0.62"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+panic = "abort"
+strip = true

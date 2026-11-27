@@ -1,0 +1,71 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Majestic Helper",
+  "version": "1.2.0",
+  "identifier": "com.majestic.helper",
+  "build": {
+    "frontendDist": "../ui"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "Majestic Helper — Server ORLANDO",
+        "width": 600,
+        "height": 780,
+        "minWidth": 380,
+        "minHeight": 420,
+        "decorations": false,
+        "transparent": true,
+        "shadow": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "resizable": true,
+        "visible": false,
+        "center": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost https://raw.githubusercontent.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; script-src 'self'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis"
+    ],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico"
+    ],
+    "createUpdaterArtifacts": true,
+    "shortDescription": "Неофициальный помощник для госструктур Majestic RP",
+    "longDescription": "Majestic Helper — неофициальная оверлей-памятка для госструктур Majestic RP: законы, памятки, чек-лист задержания, тренажёр. Не связан с администрацией Majestic RP.",
+    "windows": {
+      "nsis": {
+        "installerHooks": "windows/hooks.nsh",
+        "headerImage": "windows/installer-header.bmp",
+        "sidebarImage": "windows/installer-sidebar.bmp",
+        "installerIcon": "icons/icon.ico",
+        "languages": [
+          "Russian"
+        ],
+        "displayLanguageSelector": false
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDcxNjdFMjUwMUI0MDEzQTcKUldTbkUwQWJVT0puY2NWSHVTNE9DLzFGM1VQWEdia1dKL1VnbDdzK3BveE1JSCtTbnZLMHlmNHQK",
+      "endpoints": [
+        "https://github.com/NikitaKHS/majestic-helper/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  }
+}
