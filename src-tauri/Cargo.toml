@@ -1,6 +1,6 @@
 [package]
 name = "majestic-helper"
-version = "1.5.0"
+version = "1.5.1"
 description = "Majestic Helper — неофициальная оверлей-памятка для госструктур Majestic RP (Server ORLANDO)"
 license = "MIT"
 authors = ["NikitaKHS"]
