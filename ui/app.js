@@ -3,6 +3,7 @@ import { MEMOS, buildMemo, matchMemos, FACTIONS, factionOf, memosFor } from './m
 import { checkRules, rulePenalty, RULE_CATS, ruleCat } from './rulecheck.js';
 import { createProc, procSpec, loadJournal } from './proc.js';
 import { createTools } from './tools.js';
+import { matchCases, jurisdiction, grounds, govNote, notesOf } from './analysis.js';
 import { snapshot, diffSnapshots, markOf, oldTextOf, itemText, wordDiff, CHANGES_DAYS } from './changes.js';
 
 // ================= окружение (Tauri или обычный браузер для превью) =================
@@ -666,6 +667,7 @@ function renderList() {
       const memos = st.tab === 'laws' ? matchMemos(r.layoutFixed || st.q) : [];
       const ctx = r.mode === 'context' ? r.refItems : null;
       for (const m of memos) { const i = st.rows.length; st.rows.push({ type: 'memo', memo: m, ctx }); html += memoRowHtml(m, i, ctx); }
+      if (st.tab === 'laws' && r.mode !== 'doc' && r.mode !== 'ref') html += analysisHtml(r);
       if (r.mode === 'doc') {
         const d = st.idx.docs.get(r.doc);
         if (d && d.kind === kind) html += renderToc(r.doc, 'Enter — выбрать фильтр');
@@ -707,6 +709,48 @@ function renderList() {
   }
   listEl.innerHTML = html;
   if (st.sel >= st.rows.length) st.sel = st.rows.length - 1;
+}
+
+/** Разбор ситуации: готовые разборы (маска, больница…) и разбор главной статьи —
+ *  что нарушено, наказание и оформление, кто ведёт дело и можешь ли ты, основания задержания, примечания. */
+const clip = (t, n) => (t.length > n ? t.slice(0, t.lastIndexOf(' ', n) > n * 0.6 ? t.lastIndexOf(' ', n) : n).replace(/[\s,.;:]+$/, '') + '…' : t);
+function analysisHtml(r) {
+  const fac = factionOf(S.faction);
+  const cases = matchCases(r.layoutFixed || st.q, st.idx);
+  const main = r.mode === 'situation' ? r.items.slice(0, 3).find((it) => it.kind === 'law' && (it.penalty || it.stars)) : null;
+  if (!cases.length && !main) return '';
+  const refBtn = (x) => `<button class="cs-ref" data-act="an-open" data-key="${esc(x.it.key)}" data-part="${esc(x.part)}" title="Открыть">${esc(x.label)}</button>`;
+  let h = `<div class="an"><div class="an-h">Разбор ситуации${fac ? ' · ' + esc(fac.short) : ''}</div>`;
+  for (const c of cases) {
+    h += `<div class="an-case"><b class="an-verdict">${esc(c.verdict)}</b><ul>${c.points.map((pt) => `<li${pt.tone === 'bad' ? ' class="bad"' : ''}>${esc(pt.text)} ${refBtn(pt.r)}</li>`).join('')}</ul></div>`;
+  }
+  if (main) {
+    const rows = [];
+    if (main.penalty) rows.push(['Наказание', esc(main.penalty.length > 200 ? main.penalty.slice(0, 200) + '…' : main.penalty)]);
+    const pb = procBits(main);
+    if (pb.length) rows.push(['Оформление', pb.join(' · ')]);
+    const j = jurisdiction(main, fac, st.idx);
+    if (j) {
+      const v = j.you ? `<span class="an-${j.you.ok ? 'ok' : 'no'}">${j.you.ok ? '✓' : '✕'} ${esc(j.you.text)}</span>` : esc(j.who);
+      rows.push([j.you && fac ? 'Ты — ' + fac.short : 'Кто ведёт', v + ' ' + j.refs.map(refBtn).join(' ')]);
+    }
+    const g = fac && fac.proc && main.docId === 'uk' && !(j && j.you && !j.you.ok) ? grounds(st.idx) : null;
+    if (g) rows.push(['Основание', esc(g.text) + ' ' + refBtn(g.r)]);
+    const gn = govNote(main, st.idx);
+    if (gn) rows.push(['Госслужащий', esc(gn.text) + ' ' + refBtn(gn.r)]);
+    for (const n of notesOf(main)) rows.push([n.n, esc(n.t.length > 240 ? n.t.slice(0, 240) + '…' : n.t)]);
+    const stars = main.stars ? ` <span class="an-stars">${'★'.repeat(Math.min(main.stars, 5))}</span>` : '';
+    h += `<button class="an-main" data-act="an-open" data-key="${esc(main.key)}" data-part=""><span class="an-l">Похоже на</span><span><b>${esc(main.doc.short)} ${esc(main.num)}</b>${stars} ${esc(clip(titleOf(main), 110))}</span></button>`;
+    h += `<div class="an-rows">${rows.map(([l, v]) => `<div class="an-row"><span class="an-l">${esc(l)}</span><div>${v}</div></div>`).join('')}</div>`;
+    // альтернативы — только по тем же признакам ситуации, что и главная статья
+    const mainWhy = new Set((r.why && r.why.get(main.idx)) || []);
+    const alts = r.items.slice(0, 6).filter((it) => it !== main && it.kind === 'law' && (it.penalty || it.stars) &&
+      ((r.why && r.why.get(it.idx)) || []).some((w) => mainWhy.has(w))).slice(0, 2);
+    if (alts.length) h += `<div class="an-alt"><span class="an-l">Ещё подходит</span>${alts.map((it) => `<button class="cs-ref" data-act="an-open" data-key="${esc(it.key)}" data-part="">${esc(it.doc.short)} ${esc(it.num)} · ${esc(clip(titleOf(it), 48))}</button>`).join('')}</div>`;
+    const canDetain = fac && fac.proc && !(j && j.you && !j.you.ok);
+    h += `<div class="an-act">${canDetain ? `<button class="btn small primary" data-act="proc-detain">Начать задержание <kbd>${esc(S.hkDetain)}</kbd></button>` : ''}<button class="btn small" data-act="an-case" data-key="${esc(main.key)}">${st.case.some((c) => c.key === main.key) ? 'Уже в деле' : 'В дело'}</button></div>`;
+  }
+  return h + `<small class="an-note">Подсказка по тексту законов — решение принимаешь ты. Сомневаешься — открой статью.</small></div>`;
 }
 
 /** Правила проекта, которые относятся к описанной ситуации (сначала ПГО и прочие «гос»). */
@@ -909,13 +953,17 @@ function caseTotals(items) {
 }
 
 /** «Для оформления»: КПЗ по звёздам статьи и уровень боло по сроку — в карточке статьи. */
-function procHtml(it) {
-  if (it.kind !== 'law' || !isCrime(it)) return '';
+function procBits(it) {
+  if (it.kind !== 'law' || !isCrime(it)) return [];
   const per = kpzPerStar();
   const yrs = penaltyYears(it);
   const bits = [];
   if (per && it.stars) bits.push(`КПЗ до <b>${per.min * Math.min(it.stars, 5)} мин</b> <small>(${esc(per.it.doc.short)} ${esc(per.it.num)})</small>`);
   if (yrs) bits.push(`боло <b>${yrs} ур.</b> <small>(ПК 27)</small>`);
+  return bits;
+}
+function procHtml(it) {
+  const bits = procBits(it);
   if (!bits.length) return '';
   return `<div class="d-proc"><span class="d-proc-l">Оформление</span>${bits.join('<i>·</i>')}</div>`;
 }
@@ -1298,6 +1346,8 @@ listEl.addEventListener('click', (e) => {
     if (a === 'app-skip') { S.skipVer = upd.info ? upd.info.version : ''; saveS(); renderList(); }
     if (a === 'changes-hide') { markChangesSeen(); renderList(); }
     if (a === 'proc-detain') { proc.start('detain'); renderList(); }
+    if (a === 'an-open') { const x = st.byKey.get(act.dataset.key); if (x) openItem(x, act.dataset.part || null); }
+    if (a === 'an-case') { const x = st.byKey.get(act.dataset.key); if (x) { toggleCase(x); renderList(); } }
     if (a === 'case-clear') { st.case = []; st.caseMods = {}; store.set('case', st.case); store.set('casemods', st.caseMods); renderCounts(); renderList(); renderDetail(); }
     return;
   }

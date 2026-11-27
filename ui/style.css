@@ -700,3 +700,30 @@ body.procwin { height: auto; overflow: hidden; }
 .cs-art { display: flex; gap: 10px; align-items: baseline; text-align: left; padding: 9px 12px; border-radius: 11px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font: inherit; font-size: .88em; cursor: pointer; }
 .cs-art:hover { border-color: rgba(255, 138, 61, .5); }
 .cs-art b { color: var(--a1); white-space: nowrap; }
+
+/* разбор ситуации */
+.an { margin: 4px 4px 12px; padding: 12px 14px; border-radius: 14px; background: linear-gradient(135deg, rgba(255, 138, 61, .08), rgba(255, 61, 127, .05)); border: 1px solid rgba(255, 138, 61, .28); display: flex; flex-direction: column; gap: 10px; }
+.an-h { font-size: .72em; font-weight: 800; color: var(--a1); text-transform: uppercase; letter-spacing: .1em; }
+.an-case { display: flex; flex-direction: column; gap: 6px; }
+.an-verdict { font-size: .98em; line-height: 1.4; }
+.an-case ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: .88em; color: var(--text2); line-height: 1.5; }
+.an-case li.bad::marker { color: var(--red); }
+.an-case li.bad { color: var(--text); }
+.an-main { display: flex; flex-direction: column; gap: 3px; text-align: left; padding: 9px 12px; border-radius: 11px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font: inherit; cursor: pointer; }
+.an-main:hover { border-color: rgba(255, 138, 61, .55); }
+.an-main b { color: var(--a1); }
+.an-stars { color: #ffc43d; font-size: .82em; letter-spacing: 1px; }
+.an-l { font-size: .7em; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+.an-rows { display: flex; flex-direction: column; gap: 7px; }
+.an-row { display: grid; grid-template-columns: 104px 1fr; gap: 10px; align-items: baseline; font-size: .86em; line-height: 1.5; color: var(--text2); }
+.an-row small { color: var(--muted); }
+.an-ok { color: #4ade80; }
+.an-no { color: #ffb15c; }
+.an-alt { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.an-alt .an-l { margin-right: 4px; }
+.an-act { display: flex; gap: 8px; flex-wrap: wrap; }
+.an-note { color: var(--muted); font-size: .74em; }
+.an .cs-ref { vertical-align: baseline; }
+@media (max-width: 520px) { .an-row { grid-template-columns: 1fr; gap: 2px; } }
+.an-alt .cs-ref { background: var(--panel); color: var(--text2); border-color: var(--line); font-size: .8em; font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.an-alt .cs-ref:hover { color: var(--text); border-color: rgba(255, 138, 61, .5); }
