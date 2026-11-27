@@ -155,6 +155,53 @@ for (const s of SITUATIONS) {
 console.log(`\nСитуации «что делать»: ${refOk}/${refAll} ссылаются на действующую норму`);
 if (unresolved) console.log(`Ситуации «какая статья» без ответа в базе: ${unresolved}`);
 
+// разбор ситуации: готовые разборы, главная статья и «можно ли тебе» по профилю
+const AN = await imp('ui/analysis.js');
+const { factionOf } = await imp('ui/memos.js');
+idx.server = 'orlando';
+let anMiss = 0;
+for (const c of AN.CASES) for (const pt of c.points) if (!AN.resolveRef(idx, pt.ref, pt.check)) { anMiss++; console.log(`  ! разбор «${c.id}»: норма не найдена — ${pt.ref.join(' ')}`); }
+// [запрос, ожидаемые разборы, главная статья ('-' — не должно быть), {фракция: true/false — можно ли вести}]
+const ANALYSIS = [
+  ['увидел человека в маске в больнице', ['mask'], null, {}],
+  ['вижу угонку', [], 'uk 10.5', { fib: true, lspd: true, lssd: true, ng: false, ems: false }],
+  ['коп взял взятку', [], 'uk 15.4', { fib: true, lspd: false }],
+  ['задержал сотрудника lspd за взятку', ['gov'], null, {}],
+  ['превысил скорость в городе', [], 'dk 29', { fib: false, lspd: true }],
+  ['чел на районе банды стрелял в копа', ['crimterr'], 'uk 17.1', { fib: true }],
+  ['можно ли обыскать машину', ['search'], null, {}],
+  ['обыск дома без ордера', ['search', 'warrant'], null, {}],
+  ['задержанный просит адвоката', ['lawyer'], null, {}],
+  ['позвонил в 911 и наврал что стреляют', [], null, {}],
+  ['можно ли стрелять по колесам', ['force'], null, {}],
+  ['погоня таран', ['chase'], null, {}],
+  ['задержание в зеленой зоне', ['greenzone'], null, {}],
+  ['что можно в военное положение', ['martial'], null, {}],
+  ['чп обыск', ['search', 'martial'], null, {}],
+  ['нужен ли ордер на арест', ['warrant'], null, {}],
+  ['в больнице лежит чел в розыске', ['hospital'], null, {}],
+  ['вижу военного в форме что гуляет в казино', ['casino'], '-', {}],
+  ['застрелил человека из пистолета', [], 'uk 6.2', {}],
+  ['дал копу 5000 чтобы отпустил', [], 'uk 15.5', {}],
+];
+let anOk = 0;
+for (const [q, cases, main, jur] of ANALYSIS) {
+  const errs = [];
+  const r = idx.search(q);
+  const got = AN.matchCases(q, idx, 'fib').map((c) => c.id);
+  if (got.join() !== cases.join()) errs.push(`разборы ${got.join(',') || '—'} вместо ${cases.join(',') || '—'}`);
+  const m = AN.mainOf(r);
+  if (main === '-' ? m : main && (!m || `${m.docId} ${m.num}` !== main)) errs.push(`главная ${m ? m.docId + ' ' + m.num : '—'} вместо ${main === '-' ? 'никакой' : main}`);
+  for (const [fid, ok] of Object.entries(jur)) {
+    const j = m && AN.jurisdiction(m, factionOf(fid), idx);
+    const v = j && j.you ? j.you.ok : null;
+    if (v !== ok) errs.push(`${fid}: ${v === null ? 'нет ответа' : v ? 'можно' : 'нельзя'} вместо ${ok ? 'можно' : 'нельзя'}`);
+  }
+  if (errs.length) console.log(`  ✗ «${q}» → ${errs.join('; ')}`); else anOk++;
+}
+console.log(`\nРазбор ситуации: ${anOk}/${ANALYSIS.length}${anMiss ? ` · норм не найдено: ${anMiss}` : ''}`);
+fails += ANALYSIS.length - anOk + anMiss;
+
 times.sort((a, b) => a - b);
 const p = (x) => times[Math.min(times.length - 1, Math.floor(times.length * x))].toFixed(2);
 console.log(`\nИндекс: ${idx.items.length} статей за ${buildMs.toFixed(0)} мс · запрос: медиана ${p(0.5)} мс, 95% ${p(0.95)} мс, макс ${times[times.length - 1].toFixed(1)} мс`);

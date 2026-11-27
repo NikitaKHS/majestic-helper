@@ -3,7 +3,7 @@ import { MEMOS, buildMemo, matchMemos, FACTIONS, factionOf, memosFor } from './m
 import { checkRules, rulePenalty, RULE_CATS, ruleCat } from './rulecheck.js';
 import { createProc, procSpec, loadJournal } from './proc.js';
 import { createTools } from './tools.js';
-import { matchCases, jurisdiction, grounds, govNote, notesOf } from './analysis.js';
+import { matchCases, jurisdiction, grounds, govNote, notesOf, penaltyRange, mainOf } from './analysis.js';
 import { snapshot, diffSnapshots, markOf, oldTextOf, itemText, wordDiff, CHANGES_DAYS } from './changes.js';
 
 // ================= окружение (Tauri или обычный браузер для превью) =================
@@ -716,17 +716,21 @@ function renderList() {
 const clip = (t, n) => (t.length > n ? t.slice(0, t.lastIndexOf(' ', n) > n * 0.6 ? t.lastIndexOf(' ', n) : n).replace(/[\s,.;:]+$/, '') + '…' : t);
 function analysisHtml(r) {
   const fac = factionOf(S.faction);
-  const cases = matchCases(r.layoutFixed || st.q, st.idx);
-  const main = r.mode === 'situation' ? r.items.slice(0, 3).find((it) => it.kind === 'law' && (it.penalty || it.stars)) : null;
+  const cases = matchCases(r.layoutFixed || st.q, st.idx, fac ? fac.id : '');
+  const main = mainOf(r);
   if (!cases.length && !main) return '';
+  const strip = (x) => String(x).replace(/<[^>]+>/g, '');
+  const copyLines = [];
   const refBtn = (x) => `<button class="cs-ref" data-act="an-open" data-key="${esc(x.it.key)}" data-part="${esc(x.part)}" title="Открыть">${esc(x.label)}</button>`;
   let h = `<div class="an"><div class="an-h">Разбор ситуации${fac ? ' · ' + esc(fac.short) : ''}</div>`;
   for (const c of cases) {
+    copyLines.push(`${c.title}: ${c.verdict} (${[...new Set(c.points.map((pt) => pt.r.label))].join(', ')})`);
     h += `<div class="an-case"><b class="an-verdict">${esc(c.verdict)}</b><ul>${c.points.map((pt) => `<li${pt.tone === 'bad' ? ' class="bad"' : ''}>${esc(pt.text)} ${refBtn(pt.r)}</li>`).join('')}</ul></div>`;
   }
   if (main) {
     const rows = [];
-    if (main.penalty) rows.push(['Наказание', esc(main.penalty.length > 200 ? main.penalty.slice(0, 200) + '…' : main.penalty)]);
+    const pen = main.penalty ? penaltyRange(main.penalty) || clip(main.penalty, 160) : '';
+    if (pen) rows.push(['Наказание', `<span title="${esc(main.penalty)}">${esc(pen)}</span>`]);
     const pb = procBits(main);
     if (pb.length) rows.push(['Оформление', pb.join(' · ')]);
     const j = jurisdiction(main, fac, st.idx);
@@ -740,6 +744,20 @@ function analysisHtml(r) {
     if (gn) rows.push(['Госслужащий', esc(gn.text) + ' ' + refBtn(gn.r)]);
     for (const n of notesOf(main)) rows.push([n.n, esc(n.t.length > 240 ? n.t.slice(0, 240) + '…' : n.t)]);
     const stars = main.stars ? ` <span class="an-stars">${'★'.repeat(Math.min(main.stars, 5))}</span>` : '';
+    // несколько эпизодов: «угнал, убегал от полиции и стрелял» → статья на каждый и общий итог
+    const eps = [];
+    for (const e of r.episodes || []) if (e.it.kind === 'law' && (e.it.penalty || e.it.stars) && !eps.some((x) => x.it === e.it)) eps.push(e);
+    const tot = eps.length >= 2 ? caseTotals(eps.map((e) => ({ item: e.it })), { mods: false }) : null;
+    if (tot) {
+      h += `<div class="an-eps"><span class="an-l">По эпизодам</span>${eps.map((e) => `<div class="an-ep"><span class="an-ep-l">${esc(e.label)}</span><button class="cs-ref" data-act="an-open" data-key="${esc(e.it.key)}" data-part="">${esc(e.it.doc.short)} ${esc(e.it.num)}${e.it.stars ? ' ' + '★'.repeat(Math.min(e.it.stars, 5)) : ''} · ${esc(clip(titleOf(e.it), 56))}</button></div>`).join('')}${tot.html ? `<div class="an-ep-tot">${tot.html}</div>` : ''}</div>`;
+      copyLines.push('Эпизоды: ' + eps.map((e) => `${e.label} — ${e.it.doc.short} ${e.it.num}`).join('; '));
+      if (tot.text) copyLines.push(tot.text);
+    } else {
+      copyLines.push(`${main.doc.short} ${main.num} — ${clip(titleOf(main), 90)}`);
+      if (pen) copyLines.push('Наказание: ' + pen);
+      if (pb.length) copyLines.push(strip(pb.join(' · ')));
+    }
+    if (g) copyLines.push('Основание: ' + g.r.label);
     h += `<button class="an-main" data-act="an-open" data-key="${esc(main.key)}" data-part=""><span class="an-l">Похоже на</span><span><b>${esc(main.doc.short)} ${esc(main.num)}</b>${stars} ${esc(clip(titleOf(main), 110))}</span></button>`;
     h += `<div class="an-rows">${rows.map(([l, v]) => `<div class="an-row"><span class="an-l">${esc(l)}</span><div>${v}</div></div>`).join('')}</div>`;
     // альтернативы — только по тем же признакам ситуации, что и главная статья
@@ -748,8 +766,14 @@ function analysisHtml(r) {
       ((r.why && r.why.get(it.idx)) || []).some((w) => mainWhy.has(w))).slice(0, 2);
     if (alts.length) h += `<div class="an-alt"><span class="an-l">Ещё подходит</span>${alts.map((it) => `<button class="cs-ref" data-act="an-open" data-key="${esc(it.key)}" data-part="">${esc(it.doc.short)} ${esc(it.num)} · ${esc(clip(titleOf(it), 48))}</button>`).join('')}</div>`;
     const canDetain = fac && fac.proc && !(j && j.you && !j.you.ok);
-    h += `<div class="an-act">${canDetain ? `<button class="btn small primary" data-act="proc-detain">Начать задержание <kbd>${esc(S.hkDetain)}</kbd></button>` : ''}<button class="btn small" data-act="an-case" data-key="${esc(main.key)}">${st.case.some((c) => c.key === main.key) ? 'Уже в деле' : 'В дело'}</button></div>`;
+    const caseBtn = tot
+      ? `<button class="btn small" data-act="an-case-all" data-keys="${esc(eps.map((e) => e.it.key).join('|'))}">${eps.every((e) => st.case.some((c) => c.key === e.it.key)) ? 'Все в деле' : 'Все в дело'}</button>`
+      : `<button class="btn small" data-act="an-case" data-key="${esc(main.key)}">${st.case.some((c) => c.key === main.key) ? 'Уже в деле' : 'В дело'}</button>`;
+    h += `<div class="an-act">${canDetain ? `<button class="btn small primary" data-act="proc-detain">Начать задержание <kbd>${esc(S.hkDetain)}</kbd></button>` : ''}${caseBtn}<button class="btn small ghost" data-act="an-copy" title="Коротко: статьи, наказание, КПЗ, основание — для рапорта или чата">Скопировать</button></div>`;
+  } else {
+    h += `<div class="an-act"><button class="btn small ghost" data-act="an-copy">Скопировать</button></div>`;
   }
+  st.anText = copyLines.join('\n');
   return h + `<small class="an-note">Подсказка по тексту законов — решение принимаешь ты. Сомневаешься — открой статью.</small></div>`;
 }
 
@@ -900,7 +924,7 @@ function renderCase() {
  * Итог по делу: срок поглощением (УК 5.2 ч.4) и полным сложением с пределом (УК 5.2 ч.6),
  * КПЗ по максимальной звезде (ПГО 1.21) и уровень боло (ПК 27: 1 год = 1 уровень).
  */
-function caseTotals(items) {
+function caseTotals(items, opts = {}) {
   // неоконченное преступление — не более доли максимума (УК 5.2.1)
   const yrs = items.map((c) => penaltyYears(c.item) * stageFactor(c.stage).f).filter(Boolean);
   const reduced = items.filter((c) => CASE_STAGES[c.stage] && penaltyYears(c.item));
@@ -938,7 +962,7 @@ function caseTotals(items) {
     parts.push(`штрафы: <b>${v}</b>${fines.length > 1 ? ` <small>(сумма по ${fines.length} ст.)</small>` : ''}`);
     plain.push(`Штрафы: ${v}`);
   }
-  const aggr = Object.keys(CASE_AGGR).filter((id) => st.caseMods[id]);
+  const aggr = opts.mods === false ? [] : Object.keys(CASE_AGGR).filter((id) => st.caseMods[id]);
   if (aggr.length) {
     const list = aggr.map((id) => { const r = aggrRef(id); return `${CASE_AGGR[id].label.toLowerCase()}${r ? ` (${r})` : ''}`; }).join(', ');
     parts.push(`отягчающие: <b>${esc(list)}</b> <small>— срок ближе к верхней границе статьи</small>`);
@@ -1348,6 +1372,14 @@ listEl.addEventListener('click', (e) => {
     if (a === 'proc-detain') { proc.start('detain'); renderList(); }
     if (a === 'an-open') { const x = st.byKey.get(act.dataset.key); if (x) openItem(x, act.dataset.part || null); }
     if (a === 'an-case') { const x = st.byKey.get(act.dataset.key); if (x) { toggleCase(x); renderList(); } }
+    if (a === 'an-case-all') {
+      const xs = act.dataset.keys.split('|').map((k) => st.byKey.get(k)).filter(Boolean);
+      const add = xs.filter((x) => !st.case.some((c) => c.key === x.key));
+      if (add.length) { for (const x of add) st.case.push({ key: x.key, part: null }); store.set('case', st.case); renderCounts(); renderDetail(); toast(`В деле: +${add.length}`, 'ok'); }
+      else toast('Уже в деле');
+      renderList();
+    }
+    if (a === 'an-copy' && st.anText) copy(st.anText, 'разбор');
     if (a === 'case-clear') { st.case = []; st.caseMods = {}; store.set('case', st.case); store.set('casemods', st.caseMods); renderCounts(); renderList(); renderDetail(); }
     return;
   }
