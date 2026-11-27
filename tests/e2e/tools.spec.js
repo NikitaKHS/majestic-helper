@@ -30,10 +30,11 @@ test.describe('инструменты', () => {
     await expect(tool.locator('.qz-exp')).toBeVisible();
     await expect(tool.locator('.qz-opt.ok')).toHaveCount(1);
     await expect(tool.locator('.qz-score')).toContainText('из 1');
-    const q1 = await tool.locator('.qz-q').textContent();
     await page.keyboard.press('Enter');
+    // новый вопрос: ещё без ответа (текст «Какая статья УК?» у соседних вопросов может совпасть)
     await expect(tool.locator('.qz-exp')).toHaveCount(0);
-    await expect(tool.locator('.qz-q')).not.toHaveText(q1);
+    await expect(tool.locator('.qz-opt.ok')).toHaveCount(0);
+    await expect(tool.locator('.qz-score')).toContainText('из 1');
     expect((await ls(page, 'quiz')).total ?? Object.values(await ls(page, 'quiz'))[0]).toBeTruthy();
     // смена темы
     await tool.locator('.qz-scope .cm').nth(1).click();

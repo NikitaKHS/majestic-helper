@@ -10,6 +10,7 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const imp = (p) => import(pathToFileURL(path.join(root, p)).href);
 const { LawIndex } = await imp('src/lib/logic/search.js');
 const { SITUATIONS, resolveSituation } = await imp('src/lib/logic/situations.js');
+const { CONTEXT } = await imp('tools/phrases.mjs');
 const verbose = process.argv.includes('-v');
 
 const read = (p) => JSON.parse(fs.readFileSync(path.join(root, p), 'utf8'));
@@ -18,8 +19,15 @@ const idx = new LawIndex().build([{ kind: 'law', data: read('public/data/orlando
 const buildMs = performance.now() - t0;
 
 // ожидание: {doc, num} или {doc, title: /…/} (doc можно опустить)
-const clean = (t) => t.replace(/^(\s*(\([^)]*\)|\[[^\]]*\])\.?)+\s*/, ''); // «(F/R)», «[Финансовая].» перед названием
-const match = (it, e) => (!e.doc || it.docId === e.doc) && (e.num ? it.num === e.num : e.title.test(clean(it.title)));
+const clean = (t) => t.replace(/^(\s*(\([^)]*\)|\[[^\]]*\]|★+|от ★ до ★+|\/)\.?\s*)+/, ''); // «★★★ (F/R)», «[Финансовая].» перед названием
+// num — строка или список допустимых статей; «ak:5.1» — статья другого документа
+const match = (it, e) => {
+  if (!e.num) return (!e.doc || it.docId === e.doc) && e.title.test(clean(it.title));
+  return [].concat(e.num).some((n) => {
+    const [d, x] = n.includes(':') ? n.split(':') : [e.doc, n];
+    return (!d || it.docId === d) && it.num === x;
+  });
+};
 const times = [];
 function rankOf(q, exp) {
   const t = performance.now();
@@ -150,7 +158,9 @@ for (const s of SITUATIONS) {
 const sitBad1 = sitCases.filter(([q, e]) => rankOf(q, e).pos > 1).length;
 fails += report('Ситуации тренажёра', sitCases, 5);
 console.log(`  на 1-м месте: ${sitCases.length - sitBad1}/${sitCases.length}`);
+if (verbose) for (const [q, e] of sitCases) { const r = rankOf(q, e); if (r.pos > 1) console.log(`    ${r.pos}: ${q}`); }
 fails += report('Живые фразы игроков', LIVE, 5);
+fails += report('Контекст: жертва-сотрудник, сленг, порядок слов (tools/phrases.mjs)', CONTEXT, 3);
 
 // «что делать»: все ссылки резолвятся и фраза-проверка на месте
 let refOk = 0, refAll = 0;
